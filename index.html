@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GRA W PYTANKA</title>
+
+<!-- Poppins font -->
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;700&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --bg:#0b0b0b;
+  --red:#ff0033;
+  --card:rgb(0, 0, 0);
+  --glow: 0 0 30px rgba(255,0,51,0.25), 0 0 80px rgba(255,0,51,0.12);
+  --accent: linear-gradient(90deg, #ff3b4a, #ff0058 60%, #ff3b4a);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body,#app{height:100%;}
+body{
+  background:#000;
+  color:#eee;
+  font-family:'Poppins', sans-serif;
+  overflow-x:hidden;
+  overflow-y:auto;
+  -webkit-overflow-scrolling: touch;
+}
+#bgCanvas{position:fixed;inset:0;pointer-events:none;z-index:0;}
+.screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:1;padding:20px;}
+.hidden{display:none}
+.panel{
+  width:91%;
+  max-width:495px;
+  padding:30px;
+  background:rgba(255,255,255,0.03);
+  border:1px solid rgba(255,0,51,0.15);
+  border-radius:20px;
+  box-shadow:var(--glow);
+  text-align:center;
+}
+.title{
+  font-size:8vw;
+  letter-spacing:3px;
+  font-weight:700;
+  color:var(--red);
+  text-shadow:0 0 30px rgba(255,0,51,0.5);
+}
+.cta{
+  margin-top:25px;
+  padding:12px 20px;
+  border-radius:999px;
+  border:1px solid rgba(255,0,51,0.3);
+  background:rgba(255,0,51,0.1);
+  cursor:pointer;
+  font-weight:600;
+  animation:bounce 2s infinite;
+  transition:.1s;
+}
+.cta:active,.btn:active{transform:scale(0.92);filter:brightness(1.4);}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.instructions{text-align:left;color:#eee;line-height:1.5;}
+.info-list li{margin:8px 0}
+.btn{background:transparent;border:2px solid rgba(255,0,51,0.2);padding:10px 20px;border-radius:10px;cursor:pointer;color:#fff;font-weight:600;transition:.15s ease;}
+.btn.primary{background:var(--accent);border:none;-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:700;}
+.controls{margin-top:20px;display:flex;justify-content:center;gap:15px;}
+.card {width:90%; max-width:350px; height:auto; padding:50px 20px; margin:0 auto; background:rgba(255,255,255,0); border:1px solid rgba(255,0,51,0.25); border-radius:20px; text-align:center; box-shadow:var(--glow); transition: transform .55s ease, opacity .55s ease; display:flex;align-items:center;justify-content:center;font-size:16px; line-height:1.4;}
+.controls-row{display:flex;gap:20px;margin-top:25px;justify-content:center;}
+.slide-up{transform:translateY(-160%);opacity:0}
+.slide-from-below{transform:translateY(160%);opacity:0}
+.in-place{transform:translateY(0);opacity:1}
+.fadeOut {opacity: 0; transform: scale(0.95); transition: opacity .35s ease, transform .35s ease;}
+.fadeIn {opacity: 1; transform: scale(1); transition: opacity .35s ease, transform .35s ease;}
+@media (max-width:480px){
+  .panel{padding:20px;}
+  .card{padding:30px 15px; font-size:14px;}
+  .title{font-size:10vw; letter-spacing:2px;}
+  .cta{font-size:4vw; padding:10px 15px;}
+  .controls-row{flex-direction:column; gap:12px;}
+}
+</style>
+</head>
+
+<body>
+<canvas id="bgCanvas"></canvas>
+
+<div id="app">
+  <!-- EKRAN 1 -->
+  <section id="screen1" class="screen">
+    <div class="panel">
+      <div class="title">GRA W PYTANKA</div>
+      <div class="cta" id="toInstr">Kliknij by zacząć grę!</div>
+    </div>
+  </section>
+
+  <!-- EKRAN 2 -->
+  <section id="screen2" class="screen hidden">
+    <div class="panel">
+      <h2 style="color:var(--red);margin-bottom:20px;font-size:6vw">INSTRUKCJA</h2>
+      <div class="instructions">
+        <p><strong>Cel:</strong> Poznajcie się lepiej, odpowiadając na pytania — od prostych po intymne.</p>
+        <ul class="info-list">
+          <li><strong>Gracze:</strong> 2–8</li>
+          <li><strong>Zasady:</strong> Losuj kartę, odpowiedz, losuj dalej.</li>
+          <li><strong>Pominięcie:</strong> Każdy ma jedno pominięcie.</li>
+        </ul>
+      </div>
+      <div class="controls">
+        <button class="btn" id="backToTitle">Wróć</button>
+        <button class="btn primary" id="startGame">Start</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- EKRAN 3 -->
+  <section id="screen3" class="screen hidden">
+    <div class="panel" style="background:none;box-shadow:none;border:none;">
+      <div id="card" class="card in-place">
+        <div id="questionText">Kliknij „Losuj pytanie”, aby zacząć!</div>
+      </div>
+      <div class="controls-row">
+        <button class="btn" id="skipBtn">Pomiń</button>
+        <button class="btn primary" id="drawBtn">Losuj kolejne pytanie</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- EKRAN 4 -->
+  <section id="screen4" class="screen hidden">
+    <div class="panel">
+      <div class="title" style="font-size:6vw;color:var(--red);margin-bottom:20px;">
+        Wszystkie pytania już były!
+      </div>
+      <div class="cta" id="restartGame">Kliknij, by zagrać jeszcze raz!</div>
+    </div>
+  </section>
+</div>
+
+<script>
+/* 180 PYTAŃ - dla przykładu kilka, możesz dodać resztę */
+const questions = [
+  "Kiedy pierwszy raz poczułeś, że ktoś Cię naprawdę rozumie?",
+  "Co chciałbyś, żeby Twoi przyjaciele o Tobie wiedzieli, ale tego nie mówisz?",
+  "Kiedy ostatni raz zawiodłeś przyjaciela?",
+  "Co byś zrobił, gdybyś dowiedział się, że Twoja dziewczyna zdradziła Cię z Twoim przyjacielem?",
+  "Czego nie mógłbyś wybaczyć bliskim?",
+  "Kogo z grupy uważasz za najbardziej fałszywego?",
+  "Jakie cechy najbardziej cenisz u przyjaciela?",
+  "Co musiałoby się wydarzyć, aby Twoja przyjaźń się skończyła?",
+  "czeggogofrgjdfjg",
+  "Czego najbardziej boisz się w dorosłym życiu?",
+  "Jak myślisz, kim będziesz za 10 lat?",
+  "Co byś zrobił*, gdybyś mógł/mogła zacząć życie od nowa?",
+  "Kto z grupy najłatwiej ulega presji?",
+  "Wskaż osobę z grupy, która irytuje Cię najbardziej i dlaczego?",
+  "Kiedy ostatni raz czuł*ś, że naprawdę żyjesz?",
+  "Opowiedz o najbardziej wstydliwej sytuacji, jaka ostatnio Ci się przydarzyła.",
+  "Jaką największą porażkę w życiu poniosł*ś?",
+  "Co jest dla Ciebie najtrudniejsze w proszeniu o pomoc?",
+  "Jaką emocję najczęściej udajesz?",
+  "Jaki moment swojego życia chciał*byś przeżyć jeszcze raz?",
+  "Czy robisz w życiu to, czego naprawdę chcesz?",
+  "Co chciał*byś komuś powiedzieć, ale brakuje Ci odwagi?",
+  "Co najbardziej ogranicza Cię w życiu?",
+  "Jak wyglądałoby Twoje idealne życie?",
+  "Kiedy ostatni raz coś naprawdę Cię wzruszyło?",
+  "Komu z grupy najbardziej zazdrościsz i dlaczego?",
+  "Czy kiedykolwiek udawał*ś kogoś, kim nie jesteś, żeby się wpasować?",
+  "Czego nie chcesz, by inni o Tobie wiedzieli?",
+  "Gdybyś mógł/mogła porozmawiać ze sobą sprzed 5 lat, przed kim byś siebie ostrzegł*?",
+  "Kiedy ostatni raz był*ś z siebie dumn*a?",
+  "Co ma dla Ciebie prawdziwą wartość?",
+  "Czego żałujesz najbardziej?",
+  "Co chciał*byś, by ludzie o Tobie mówili, gdy Cię już nie będzie?",
+  "Jakie emocje najtrudniej jest Ci okazywać?",
+  "Kto z grupy ma największy potencjał, którego nikt poza Tobą nie dostrzega?",
+  "Jakie doświadczenie najbardziej Cię ukształtowało?",
+  "Kiedy czujesz się najbardziej samotn*a?",
+  "Jak myślisz — dlaczego ludzie od Ciebie odchodzą?",
+  "Kogo z przeszłości chciał*byś przeprosić?",
+  "Kto w dorosłym życiu będzie najbardziej zależny od swoich rodziców?",
+  "Kto z grupy najbardziej stara się popisywać przed nowymi osobami?",
+  "W jakiej sytuacji musiał*ś naprawdę stanąć w obronie swoich przekonań?",
+  "Jaką część swojego życia najchętniej byś „skasował*a”?",
+  "Czego najbardziej się boisz?",
+  "Czego najbardziej wstydzisz się przed sam*ą sobą?",
+  "Gdybyś miał/miała pewność, że się uda — co byś zrobił*a?",
+  "Co w Twoim życiu jest tylko pozorem?",
+  "Kto najczęściej będzie podejmować złe decyzje w dorosłości?",
+  "Czy kiedykolwiek zrezygnował*ś z marzenia przez kogoś?",
+  "Kto Twoim zdaniem nigdy nie opuści swojej strefy komfortu?",
+  "Co byś zrobił*a, gdyby czas stanął na 9 godzin?",
+  "Jakie błędy powtarzasz, choć wiesz, że nie warto?",
+  "O kim myślisz przed snem?",
+  "Jakie wspomnienie najczęściej wraca do Ciebie nocą?",
+  "Co jest Twoim największym sekretem wobec samego siebie?",
+  "Jak myślisz — jaki będzie Twój koniec?",
+  "Kiedy poczuł*ś się naprawdę dorosł*a?",
+  "Co jest dla Ciebie ważniejsze — stabilność czy pasja?",
+  "Kto z grupy jest skazany na nudne życie?",
+  "Jakie trzy słowa najlepiej opisują Twoje życie teraz?",
+  "Czy czujesz, że ktoś zmarnował Twój czas?",
+  "Kogo chciał*byś mieć przy sobie za 10 lat?",
+  "Kto z grupy będzie mieć największy wpływ na innych ludzi?",
+  "Jaką decyzję uważasz za przełomową?",
+  "Gdybyś mógł*mogła zapomnieć jedną rzecz — co by to było?",
+  "Czego najbardziej żałujesz, że przemilczał*ś?",
+  "Czy kiedykolwiek zmienił*ś zdanie pod wpływem innych?",
+  "Kto Twoim zdaniem nigdy nie osiągnie tego, czego chce?",
+  "Jaki błąd powtarzasz, mimo że przysięgał*ś sobie, że to ostatni raz?",
+  "Kiedy pierwszy raz poczułeś, że ktoś Cię naprawdę rozumie?",
+  "Co chciałbyś, żeby Twoi przyjaciele o Tobie wiedzieli, ale tego nie mówisz?",
+  "Kiedy ostatni raz zawiodłeś przyjaciela?",
+  "Co byś zrobił, gdybyś dowiedział się, że Twoja dziewczyna zdradziła Cię z Twoim przyjacielem?",
+  "Czego nie mógłbyś wybaczyć bliskim?",
+  "Kogo z grupy uważasz za najbardziej fałszywego?",
+  "Jakie cechy najbardziej cenisz u przyjaciela?",
+  "Co musiałoby się wydarzyć, aby Twoja przyjaźń się skończyła?",
+  "Czy kiedykolwiek udawałeś przyjaźń z kimś?",
+  "Kogo spoza grupy uważasz za fałszywego?",
+  "Kiedy ostatni raz zazdrościłeś komuś z Twoich przyjaciół?",
+  "Czy czujesz się czasem gorszy od swoich znajomych?",
+  "Czy kiedykolwiek podpowiedziałeś coś złego swojemu znajomemu tylko dlatego, że byłeś zazdrosny?",
+  "Opowiedz wybranej osobie z grupy plotkę na jej temat.",
+  "Czy kiedykolwiek rywalizowałeś z przyjacielem, a on o tym nie wiedział?",
+  "Czy Twoi znajomi wiedzą, co naprawdę czujesz?",
+  "Gdy ktoś Cię skrzywdzi, uciekasz czy walczysz o relację?",
+  "Czy był ktoś, kto zawiódł Cię totalnie?",
+  "Czy kiedykolwiek czułeś się jak piąte koło u wozu w tej grupie?",
+  "Wskaż osobę z tej grupy, którą podejrzewasz o to, że Cię obgadywała.",
+  "Czy masz wśród przyjaciół osobę, której nie ufasz w pełni?",
+  "Jak myślisz, jak ludzie postrzegają Cię w grupie?",
+  "Kogo najmniej lubisz z tej grupy?",
+  "Kogo z grupy widzisz jako osobę, która nigdy nie przyzna się do błędu?",
+  "Kto byłby pierwszą osobą, do której zadzwoniłbyś w nocy po pomoc?",
+  "Kogo z tej grupy uważasz za najładniejszego?",
+  "Kogo z tej grupy cenisz najbardziej?",
+  "Kto z tej grupy jest największym narcyzem?",
+  "Co najbardziej psuje relacje między ludźmi?",
+  "Czy kiedykolwiek powiedziałeś coś, czego żałujesz wobec przyjaciela?",
+  "Jaką największą tajemnicę komuś powierzyłeś?",
+  "Kto obecnie Ci się podoba?",
+  "Jakie 3 negatywne cechy ma osoba po lewej stronie?",
+  "Kiedy ostatni raz czułeś się naprawdę kochany przez kogoś?",
+  "Co najbardziej psuje zaufanie?",
+  "Jaką cechę najtrudniej Ci znieść u znajomych?",
+  "Kogo z tej grupy znasz naprawdę dobrze?",
+  "Co byś zrobił, gdyby przyjaciel zakochał się w Tobie?",
+  "Czy potrafiłbyś utrzymać przyjaźń z kimś po dużej kłótni?",
+  "Co najczęściej przemilczasz w relacjach?",
+  "Kto z grupy zawsze ma coś do powiedzenia o innych?",
+  "Czy czujesz, że ktoś Ci zazdrości?",
+  "Czy kiedykolwiek wykorzystałeś przyjaciela?",
+  "Kto z grupy byłby najlepszym partnerem życiowym?",
+  "Jakie 3 pozytywne cechy ma osoba po prawej stronie?",
+  "Co najbardziej wyróżnia osobę po lewej stronie?",
+  "Kto z tej grupy ma największe ego, a wcale nie powinien?",
+  "Czy potrafiłbyś poświęcić się dla przyjaciela?",
+  "Czy kiedykolwiek podobała Ci się mama lub tata kogoś z grupy?",
+  "Kogo z tej grupy ostatnio okłamałeś?",
+  "Czy umiesz mówić „nie” przyjaciołom?",
+  "Kogo z tej grupy na początku nie lubiłeś?",
+  "Czy był ktoś spoza grupy, kogo udawałeś?",
+  "Kto w tej grupie najbardziej potrzebuje szczerości?",
+  "Jakie było najgorsze kłamstwo, jakie usłyszałeś na swój temat?",
+  "Kto zawsze musi być w centrum uwagi?",
+  "Czy jesteś raczej liderem czy obserwatorem?",
+  "Jakiej osoby mogłoby dziś nie być i nic by się nie stało?",
+  "Kogo z tej grupy kiedyś lubiłeś?",
+  "Kto z tej grupy najczęściej tworzy konflikty?",
+  "Gdzie najbardziej lubisz być dotykany?",
+  "Z jakim celebrytą chciałbyś odbyć stosunek seksualny?",
+  "Czy kiedykolwiek miałeś działania o charakterze seksualnym w miejscu publicznym?",
+  "Z kim z tej grupy poszedłbyś do łóżka bez wahania?",
+  "Czy oglądasz porno? Jakiego rodzaju? Kiedy ostatnio?",
+  "Jaka część ciała drugiej osoby najbardziej Cię podnieca?",
+  "Za ile zdradziłbyś swojego partnera? Czy w ogóle byś zdradził?",
+  "Jaka jest Twoja najdziwniejsza fantazja seksualna?",
+  "Kiedy ostatni raz się masturbowałeś i o czym lub o kim myślałeś?",
+  "Czy kiedykolwiek wysłałeś komuś nagie zdjęcie?",
+  "Czy kiedykolwiek fantazjowałeś o kimś z tej grupy?",
+  "Kto Twoim zdaniem z tej grupy wygląda najlepiej nago?",
+  "Ile trwał Twój najdłuższy stosunek?",
+  "Jak długo możesz wytrzymać bez seksu lub masturbacji?",
+  "Jakiej części ciała partnera dotykasz najczęściej podczas gry wstępnej?",
+  "Kto z tej grupy jest Twoim ukrytym „crushem”?",
+  "Czy kiedykolwiek miałeś seks na jedną noc? Jeśli tak, opowiedz o tym.",
+  "Jaką część swojego ciała uważasz za najbardziej seksowną?",
+  "Czy masz jakiś fetysz? Jeśli tak, opowiedz o nim.",
+  "Kto z grupy ma najseksowniejszy głos?",
+  "Czy w trakcie seksu z kimś zdarzyło Ci się myśleć o innej osobie? Jeśli tak, to o kim?",
+  "Co jest dla Ciebie najważniejsze w łóżku?",
+  "Jakie słowo lub gest partnera Cię najbardziej podnieca?",
+  "Czy kiedykolwiek korzystałeś z gadżetów erotycznych?",
+  "Czy kiedykolwiek miałeś sen erotyczny o kimś z tej grupy?",
+  "O jaką najdziwniejszą rzecz poprosił Cię Twój partner podczas stosunku, która później Ci się spodobała?",
+  "Czy kiedykolwiek byłeś złapany na masturbacji?",
+  "Czy masz „tajemniczą listę” osób, z którymi chciałbyś uprawiać seks?",
+  "Czy wolisz dominować czy być dominowany?",
+  "Jak wyglądałaby Twoja idealna noc?",
+  "Kto z grupy mógłby Cię najbardziej podniecić dotykiem?",
+  "Kiedy ostatnio pomyślałeś o kimś z grupy w kontekście seksu?",
+  "Kto z tej grupy wydaje Ci się aseksualny?",
+  "Czy kiedykolwiek zrobiłeś coś erotycznego dla pieniędzy?",
+  "Z kim z tej grupy chciałbyś się pocałować w tajemnicy?",
+  "Jaka jest najbardziej podniecająca rzecz w osobie po Twojej lewej stronie?",
+  "Czy kiedykolwiek fantazjowałeś o kimś, kto Cię odrzucił?",
+  "Kogo z tej grupy chciałbyś dotknąć w najbardziej intymny sposób?",
+  "Czy kiedykolwiek próbowałeś seksu grupowego lub o tym myślałeś?",
+  "Czy kiedykolwiek całowałeś się z osobą tej samej płci?",
+  "Kto w tej grupie jest najbardziej w Twoim typie fizycznym?",
+  "Czy kiedykolwiek podglądałeś kogoś podczas intymnej sytuacji?",
+  "Kto z tej grupy wydaje Ci się seksoholikiem?",
+  "Kto z grupy byłby najbardziej skłonny do zdrady swojego partnera?",
+  "Gdybyś miał mieć romans, to z kim z tej grupy?",
+  "Czy kiedykolwiek używałeś sextingu z kimś z grupy?",
+  "Co najbardziej kręci Cię w drugiej osobie w sypialni?",
+  "Z kim z tej grupy chciałbyś zamienić się ciałami na jeden dzień?",
+  "Z kim z grupy zrobiłbyś najbardziej szalony eksperyment erotyczny?",
+  "Czy kiedykolwiek próbowałeś BDSM? Jak bardzo?",
+  "Czy myślałeś o zostaniu operatorem filmów pornograficznych?",
+  "Czy kiedykolwiek zdradziłbyś partnera dla kogoś z tej grupy?",
+  "Jak daleko posunąłbyś się dla seksta lub nagrania erotycznego?",
+  "Kto z grupy miałby największe szanse na bycie Twoim ulubionym kochankiem?",
+  "Czy byłbyś gotowy na trójkąt lub więcej osób?",
+  "Kogo z grupy najbardziej byś „przetestował” w łóżku?",
+  "Jaką najbardziej ekstremalną rzecz zrobiłbyś dla seksu?",
+  "Kto z grupy byłby najbardziej niegrzecznym partnerem?",
+  "Kto ostatnio sprawił, że stracił*ś nad sobą kontrolę?",
+  "Z kim był Twój pierwszy stosunek seksualny?"
+];
+
+/* Losowanie pytań w kolejności losowej bez powtarzania */
+let shuffledQuestions = [];
+function shuffleQuestions() {
+  shuffledQuestions = [...questions];
+  for (let i = shuffledQuestions.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffledQuestions[i], shuffledQuestions[j]] = [shuffledQuestions[j], shuffledQuestions[i]];
+  }
+}
+
+/* EKRANY */
+function show(n){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.add("hidden"));
+  document.getElementById(`screen${n}`).classList.remove("hidden");
+}
+document.getElementById("toInstr").onclick = () => show(2);
+document.getElementById("backToTitle").onclick = () => show(1);
+
+/* LOGIKA PYTAŃ */
+let currentIndex = -1;
+const card = document.getElementById("card");
+const qText = document.getElementById("questionText");
+
+function newQuestion(){
+  currentIndex++;
+  if(currentIndex >= shuffledQuestions.length){
+    show(4); // ekran z napisem o zakończeniu pytań
+    return;
+  }
+  qText.innerText = shuffledQuestions[currentIndex];
+}
+
+/* ANIMOWANA WYMIANA KARTY + TEKSTU */
+function animateCard() {
+  qText.classList.add("fadeOut");
+  card.classList.remove("in-place");
+  card.classList.add("slide-up");
+
+  setTimeout(() => {
+    newQuestion();
+    qText.classList.remove("fadeOut");
+    qText.classList.add("fadeIn");
+
+    card.classList.remove("slide-up");
+    card.classList.add("slide-from-below");
+
+    void card.offsetWidth; // reflow
+    card.classList.remove("slide-from-below");
+    card.classList.add("in-place");
+
+    setTimeout(()=>qText.classList.remove("fadeIn"),400);
+  }, 450);
+}
+document.getElementById("drawBtn").onclick = animateCard;
+document.getElementById("skipBtn").onclick = animateCard;
+
+/* START GRY */
+document.getElementById("startGame").onclick = () => {
+  shuffleQuestions();
+  currentIndex = -1;
+  qText.innerText = "Kliknij „Losuj pytanie”, aby zacząć!";
+  show(3);
+};
+
+/* RESTART GRY */
+document.getElementById("restartGame").onclick = () => {
+  shuffleQuestions();
+  currentIndex = -1;
+  qText.innerText = "Kliknij „Losuj pytanie”, aby zacząć!";
+  show(3);
+};
+
+/* PARTICLES BACKGROUND */
+const c = document.getElementById("bgCanvas");
+const ctx = c.getContext("2d");
+let particles = [], W, H;
+
+function resize(){ W = c.width = window.innerWidth; H = c.height = window.innerHeight; }
+resize();
+window.onresize = resize;
+
+for(let i=0;i<80;i++){
+  particles.push({x:Math.random()*W,y:Math.random()*H,r:Math.random()*3+1,dx:(Math.random()-0.5)*0.6,dy:(Math.random()-0.5)*0.6});
+}
+
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  particles.forEach(p=>{
+    ctx.beginPath();
+    ctx.fillStyle="rgba(255,0,60,0.45)";
+    ctx.shadowColor="rgba(255,0,60,0.8)";
+    ctx.shadowBlur=15;
+    ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fill();
+    p.x+=p.dx; p.y+=p.dy;
+    if(p.x<0||p.x>W) p.dx*=-1;
+    if(p.y<0||p.y>H) p.dy*=-1;
+  });
+  requestAnimationFrame(draw);
+}
+draw();
+</script>
+
+</body>
+</html>
